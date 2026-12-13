@@ -108,7 +108,7 @@ object AlgoIds {
     const val VOLUME_TREND = "VOLUME_TREND"
     /** 效率比稀疏顺势：高胜率少开仓，适合大金额 */
     const val ER_TREND = "ER_TREND"
-    val all = listOf(TREND_FOLLOW, PEARSON_TRIPLE, BREAKOUT, VOLUME_TREND, ER_TREND)
+    val all = listOf(ER_TREND, VOLUME_TREND, PEARSON_TRIPLE, TREND_FOLLOW, BREAKOUT)
     fun label(id: String) = when (id) {
         TREND_FOLLOW -> "顺势/单边"
         PEARSON_TRIPLE -> "皮尔逊三曲线"
@@ -142,10 +142,11 @@ object StrategyParamDefaults {
             "cooldown" to 6.0, "chaseCooldown" to 3.0, "allowChase" to 1.0,
         )
         AlgoIds.ER_TREND -> mapOf(
+            // 短周期优先（10m>5m>3m），erLen/cooldown 按 10m 回测调优
             "fast" to 8.0, "slow" to 34.0,
-            "erLen" to 20.0, "minER" to 0.28,
-            "volPeriod" to 20.0, "volMult" to 1.5,
-            "cooldown" to 16.0, "minBodyPct" to 0.03,
+            "erLen" to 12.0, "minER" to 0.22,
+            "volPeriod" to 20.0, "volMult" to 1.3,
+            "cooldown" to 10.0, "minBodyPct" to 0.025,
             "rsiBuyMax" to 64.0, "rsiSellMin" to 36.0,
             "posMax" to 0.85, "posMin" to 0.15,
         )

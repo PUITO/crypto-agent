@@ -122,13 +122,14 @@ fun TradeScreen(repo: Repository) {
             IconButton({
                 editing = StrategyConfig(
                     id = UUID.randomUUID().toString(),
-                    title = "新策略",
+                    title = "新策略-效率比稀疏",
                     enabled = false,
                     kind = StrategyKind.ALGO,
-                    algoId = AlgoIds.VOLUME_TREND,
-                    algoParams = StrategyParamDefaults.algo(AlgoIds.VOLUME_TREND),
+                    algoId = AlgoIds.ER_TREND,
+                    algoParams = StrategyParamDefaults.algo(AlgoIds.ER_TREND),
                     modelId = ModelIds.LOGREG_V1,
                     modelParams = StrategyParamDefaults.model(ModelIds.LOGREG_V1),
+                    tradeIntervals = listOf("10m", "5m", "3m"),
                 )
             }) { Icon(Icons.Default.Add, null) }
         }
@@ -633,7 +634,7 @@ private fun EditStrategy(
         buyRules = buy.ifEmpty { listOf(Rule()) },
         sellRules = sell.ifEmpty { listOf(Rule(IndicatorType.RSI, CompareOp.GT, 70.0, 14)) },
         tradeIntervals = tradeIntervalsSel.toList().sortedBy {
-            listOf("3m", "5m", "10m", "30m", "1h").indexOf(it).let { i -> if (i < 0) 99 else i }
+            listOf("10m", "5m", "3m", "30m", "1h").indexOf(it).let { i -> if (i < 0) 99 else i }
         },
         modelEndpoint = modelEndpoint.trim(),
     )
@@ -647,7 +648,7 @@ private fun EditStrategy(
         )
         Text("交易周期（可多选；不选=仅跟随行情当前周期，避免全量噪音）", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("3m", "5m", "10m", "30m", "1h").forEach { iv ->
+            listOf("10m", "5m", "3m", "30m", "1h").forEach { iv ->
                 FilterChip(
                     selected = iv in tradeIntervalsSel,
                     onClick = {

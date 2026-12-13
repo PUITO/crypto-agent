@@ -448,7 +448,22 @@ class Repository(ctx: Context) {
                 gson.fromJson<List<StrategyConfig>>(j, type)?.map { normalizeStrategy(it) } ?: emptyList()
             }.getOrDefault(emptyList())
         }.map { normalizeStrategy(it) }
-        return list.ifEmpty { defaultStrategies() }
+        var out = list.ifEmpty { defaultStrategies() }
+        // 旧安装没有 ER_TREND：自动补一条，避免「看不到新算法」
+        if (out.none { it.kind == StrategyKind.ALGO && it.algoId == AlgoIds.ER_TREND }) {
+            out = out + StrategyConfig(
+                id = java.util.UUID.randomUUID().toString(),
+                title = "效率比稀疏顺势",
+                enabled = false,
+                kind = StrategyKind.ALGO,
+                algoId = AlgoIds.ER_TREND,
+                algoParams = StrategyParamDefaults.algo(AlgoIds.ER_TREND),
+                algoNote = "短周期优先10m/5m/3m；ER过滤震荡，少开仓",
+                tradeIntervals = listOf("10m", "5m", "3m"),
+            )
+            saveStrategies(out)
+        }
+        return out
     }
 
     private fun defaultStrategies(): List<StrategyConfig> = listOf(
@@ -494,8 +509,8 @@ class Repository(ctx: Context) {
             kind = StrategyKind.ALGO,
             algoId = AlgoIds.ER_TREND,
             algoParams = StrategyParamDefaults.algo(AlgoIds.ER_TREND),
-            algoNote = "ER过滤震荡+EMA顺势+量能；高胜率少开仓，建议1h/30m，大金额",
-            tradeIntervals = listOf("30m", "1h"),
+            algoNote = "短周期优先10m>5m>3m（30m可选）；ER+EMA+量能，少开仓",
+            tradeIntervals = listOf("10m", "5m", "3m"),
         ),
         StrategyConfig(
             id = UUID.randomUUID().toString(),
@@ -3339,12 +3354,12 @@ ${if (goal.isNotBlank()) "用户需求: $goal\n" else ""}$lastFeedback
                 if (slow <= fast) slow = fast + 8
                 p["fast"] = fast.toDouble()
                 p["slow"] = slow.toDouble()
-                p["erLen"] = (p["erLen"] ?: 20.0).coerceIn(8.0, 60.0)
-                p["minER"] = (p["minER"] ?: 0.28).coerceIn(0.12, 0.75)
+                p["erLen"] = (p["erLen"] ?: 12.0).coerceIn(8.0, 60.0)
+                p["minER"] = (p["minER"] ?: 0.22).coerceIn(0.12, 0.75)
                 p["volPeriod"] = (p["volPeriod"] ?: 20.0).coerceIn(5.0, 80.0)
-                p["volMult"] = (p["volMult"] ?: 1.5).coerceIn(1.05, 4.0)
-                p["cooldown"] = (p["cooldown"] ?: 16.0).coerceIn(4.0, 60.0)
-                p["minBodyPct"] = (p["minBodyPct"] ?: 0.03).coerceIn(0.0, 0.5)
+                p["volMult"] = (p["volMult"] ?: 1.3).coerceIn(1.05, 4.0)
+                p["cooldown"] = (p["cooldown"] ?: 10.0).coerceIn(3.0, 60.0)
+                p["minBodyPct"] = (p["minBodyPct"] ?: 0.025).coerceIn(0.0, 0.5)
                 p["rsiBuyMax"] = (p["rsiBuyMax"] ?: 64.0).coerceIn(50.0, 85.0)
                 p["rsiSellMin"] = (p["rsiSellMin"] ?: 36.0).coerceIn(15.0, 50.0)
                 p["posMax"] = (p["posMax"] ?: 0.85).coerceIn(0.5, 1.0)

@@ -143,8 +143,7 @@ object AlgoEngine {
     /**
      * 效率比稀疏顺势（ER_TREND）— 高胜率、少开仓、适合大金额。
      *
-     * 回测（BTCUSDT 约 2～3 个月，事件合约持有 1 个周期）：
-     * - 1h：全样本约 58% 胜率，样本外约 60%，仅十余笔
+     * 面向短周期 10m/5m/3m（30m 可选）。回测见发布说明；默认参数按 10m 优先调优
      * 逻辑：
      * 1) Kaufman ER ≥ minER → 只做有方向的行情，过滤震荡
      * 2) EMA 快慢顺势 + 慢线斜率同向
@@ -155,12 +154,12 @@ object AlgoEngine {
     private fun erTrend(candles: List<Candle>, params: Map<String, Double>): List<SignalMark> {
         val fastN = p(params, "fast", 8.0).toInt().coerceIn(3, 40)
         val slowN = p(params, "slow", 34.0).toInt().coerceIn(fastN + 1, 120)
-        val erLen = p(params, "erLen", 20.0).toInt().coerceIn(8, 60)
-        val minER = p(params, "minER", 0.28).coerceIn(0.1, 0.8)
+        val erLen = p(params, "erLen", 12.0).toInt().coerceIn(8, 60)
+        val minER = p(params, "minER", 0.22).coerceIn(0.1, 0.8)
         val volPeriod = p(params, "volPeriod", 20.0).toInt().coerceIn(5, 80)
-        val volMult = p(params, "volMult", 1.5).coerceIn(1.0, 4.0)
-        val cooldown = p(params, "cooldown", 16.0).toInt().coerceIn(4, 60)
-        val minBodyPct = p(params, "minBodyPct", 0.03).coerceIn(0.0, 0.5)
+        val volMult = p(params, "volMult", 1.3).coerceIn(1.0, 4.0)
+        val cooldown = p(params, "cooldown", 10.0).toInt().coerceIn(3, 60)
+        val minBodyPct = p(params, "minBodyPct", 0.025).coerceIn(0.0, 0.5)
         val rsiBuyMax = p(params, "rsiBuyMax", 64.0).coerceIn(50.0, 85.0)
         val rsiSellMin = p(params, "rsiSellMin", 36.0).coerceIn(15.0, 50.0)
         val posMax = p(params, "posMax", 0.85).coerceIn(0.5, 1.0)
