@@ -489,6 +489,16 @@ class Repository(ctx: Context) {
         ),
         StrategyConfig(
             id = UUID.randomUUID().toString(),
+            title = "效率比稀疏顺势",
+            enabled = false,
+            kind = StrategyKind.ALGO,
+            algoId = AlgoIds.ER_TREND,
+            algoParams = StrategyParamDefaults.algo(AlgoIds.ER_TREND),
+            algoNote = "ER过滤震荡+EMA顺势+量能；高胜率少开仓，建议1h/30m，大金额",
+            tradeIntervals = listOf("30m", "1h"),
+        ),
+        StrategyConfig(
+            id = UUID.randomUUID().toString(),
             title = "逻辑回归模型",
             enabled = false,
             kind = StrategyKind.MODEL,
@@ -664,6 +674,7 @@ class Repository(ctx: Context) {
             val algoId = when {
                 algoIdRaw.contains("PEARSON") -> AlgoIds.PEARSON_TRIPLE
                 algoIdRaw.contains("VOLUME") || algoIdRaw.contains("量能") -> AlgoIds.VOLUME_TREND
+                algoIdRaw.contains("ER_TREND") || algoIdRaw.contains("效率") || algoIdRaw.contains("稀疏") -> AlgoIds.ER_TREND
                 algoIdRaw.contains("BREAK") -> AlgoIds.BREAKOUT
                 algoIdRaw in AlgoIds.all -> algoIdRaw
                 else -> AlgoIds.TREND_FOLLOW
@@ -2869,7 +2880,7 @@ class Repository(ctx: Context) {
             } else if (lockKind == StrategyKind.ALGO) {
                 appendLine("【类型锁定】当前为 kind=ALGO，禁止改成 RULES/MODEL；只改 algoId/algoParams。")
             } else if (goal.isNotBlank()) {
-                appendLine("可优先 kind=ALGO（TREND_FOLLOW/PEARSON_TRIPLE/BREAKOUT/VOLUME_TREND）。")
+                appendLine("可优先 kind=ALGO（TREND_FOLLOW/PEARSON_TRIPLE/BREAKOUT/VOLUME_TREND/ER_TREND）。")
                 appendLine("必须在 JSON 里给出可执行的 algoParams 或 buyRules/sellRules，禁止空参数；algoParams/modelParams 必须带齐默认键（如 PEARSON 必含 p1,p2,p3,window,minCorr）。")
             }
             if (targetWr != null || targetTrades != null) {
@@ -2921,6 +2932,7 @@ modelParams 必须偏严格：
 1) kind=ALGO  算法配置（推荐）
 algoId 只能是:
 - TREND_FOLLOW 顺势/单边: params fast,slow,consecutive,cooldown
+- ER_TREND 效率比稀疏顺势(高胜率少开仓): fast,slow,erLen,minER,volMult,cooldown,rsiBuyMax,rsiSellMin,posMax,posMin
 - VOLUME_TREND 量能单边顺势: fast,slow,volPeriod,volMult,macdConfirm,consecutive,biasFlipBars,minBodyPct,cooldown,chaseCooldown,allowChase
   只做EMA锁定的单边；量能≥均线×volMult才开；allowChase=1允许同向追单
 - PEARSON_TRIPLE 皮尔逊三曲线(可靠版): p1,p2,p3,window,minCorr,cooldown,entryMode,pullback,rsiBuyMax,rsiSellMin,posBuyMax,posSellMin
@@ -3321,6 +3333,23 @@ ${if (goal.isNotBlank()) "用户需求: $goal\n" else ""}$lastFeedback
                 p["chaseCooldown"] = (p["chaseCooldown"] ?: 2.0).coerceIn(0.0, 20.0)
                 p["allowChase"] = if ((p["allowChase"] ?: 1.0) >= 0.5) 1.0 else 0.0
             }
+            AlgoIds.ER_TREND -> {
+                var fast = (p["fast"] ?: 8.0).toInt().coerceIn(3, 40)
+                var slow = (p["slow"] ?: 34.0).toInt().coerceIn(fast + 1, 120)
+                if (slow <= fast) slow = fast + 8
+                p["fast"] = fast.toDouble()
+                p["slow"] = slow.toDouble()
+                p["erLen"] = (p["erLen"] ?: 20.0).coerceIn(8.0, 60.0)
+                p["minER"] = (p["minER"] ?: 0.28).coerceIn(0.12, 0.75)
+                p["volPeriod"] = (p["volPeriod"] ?: 20.0).coerceIn(5.0, 80.0)
+                p["volMult"] = (p["volMult"] ?: 1.5).coerceIn(1.05, 4.0)
+                p["cooldown"] = (p["cooldown"] ?: 16.0).coerceIn(4.0, 60.0)
+                p["minBodyPct"] = (p["minBodyPct"] ?: 0.03).coerceIn(0.0, 0.5)
+                p["rsiBuyMax"] = (p["rsiBuyMax"] ?: 64.0).coerceIn(50.0, 85.0)
+                p["rsiSellMin"] = (p["rsiSellMin"] ?: 36.0).coerceIn(15.0, 50.0)
+                p["posMax"] = (p["posMax"] ?: 0.85).coerceIn(0.5, 1.0)
+                p["posMin"] = (p["posMin"] ?: 0.15).coerceIn(0.0, 0.5)
+            }
         }
         return p
     }
@@ -3442,6 +3471,20 @@ ${if (goal.isNotBlank()) "用户需求: $goal\n" else ""}$lastFeedback
                     p["cooldown"] = listOf(3.0, 4.0, 5.0, 6.0, 8.0).random(rnd)
                     p["chaseCooldown"] = listOf(1.0, 2.0, 2.0, 3.0, 4.0).random(rnd)
                     p["allowChase"] = listOf(1.0, 1.0, 1.0, 0.0).random(rnd)
+                }
+                                AlgoIds.ER_TREND -> {
+                    p["fast"] = listOf(6.0, 8.0, 10.0, 12.0).random(rnd)
+                    p["slow"] = listOf(26.0, 30.0, 34.0, 48.0).random(rnd)
+                    p["erLen"] = listOf(15.0, 20.0, 24.0, 30.0).random(rnd)
+                    p["minER"] = listOf(0.25, 0.28, 0.32, 0.38, 0.45).random(rnd)
+                    p["volPeriod"] = listOf(16.0, 20.0, 24.0).random(rnd)
+                    p["volMult"] = listOf(1.3, 1.5, 1.8, 2.0).random(rnd)
+                    p["cooldown"] = listOf(12.0, 16.0, 20.0, 24.0).random(rnd)
+                    p["minBodyPct"] = listOf(0.02, 0.03, 0.04).random(rnd)
+                    p["rsiBuyMax"] = listOf(60.0, 62.0, 64.0, 68.0).random(rnd)
+                    p["rsiSellMin"] = listOf(32.0, 36.0, 38.0, 40.0).random(rnd)
+                    p["posMax"] = listOf(0.78, 0.82, 0.85, 0.90).random(rnd)
+                    p["posMin"] = listOf(0.10, 0.15, 0.18, 0.22).random(rnd)
                 }
                 else -> return@repeat
             }

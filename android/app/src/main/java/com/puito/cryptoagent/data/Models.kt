@@ -106,12 +106,15 @@ object AlgoIds {
     const val BREAKOUT = "BREAKOUT"
     /** 量能单边顺势：量能放大 + EMA/MACD 定方向，只做当前单边，可同向追单 */
     const val VOLUME_TREND = "VOLUME_TREND"
-    val all = listOf(TREND_FOLLOW, PEARSON_TRIPLE, BREAKOUT, VOLUME_TREND)
+    /** 效率比稀疏顺势：高胜率少开仓，适合大金额 */
+    const val ER_TREND = "ER_TREND"
+    val all = listOf(TREND_FOLLOW, PEARSON_TRIPLE, BREAKOUT, VOLUME_TREND, ER_TREND)
     fun label(id: String) = when (id) {
         TREND_FOLLOW -> "顺势/单边"
         PEARSON_TRIPLE -> "皮尔逊三曲线"
         BREAKOUT -> "突破"
         VOLUME_TREND -> "量能单边顺势"
+        ER_TREND -> "效率比稀疏顺势"
         else -> id
     }
 }
@@ -137,6 +140,14 @@ object StrategyParamDefaults {
             "macdConfirm" to 1.0, "consecutive" to 2.0,
             "biasFlipBars" to 4.0, "minBodyPct" to 0.04,
             "cooldown" to 6.0, "chaseCooldown" to 3.0, "allowChase" to 1.0,
+        )
+        AlgoIds.ER_TREND -> mapOf(
+            "fast" to 8.0, "slow" to 34.0,
+            "erLen" to 20.0, "minER" to 0.28,
+            "volPeriod" to 20.0, "volMult" to 1.5,
+            "cooldown" to 16.0, "minBodyPct" to 0.03,
+            "rsiBuyMax" to 64.0, "rsiSellMin" to 36.0,
+            "posMax" to 0.85, "posMin" to 0.15,
         )
         AlgoIds.BREAKOUT -> mapOf(
             "lookback" to 20.0, "cooldown" to 5.0,
@@ -201,6 +212,7 @@ data class StrategyConfig(
      * PEARSON_TRIPLE: p1=5 p2=10 p3=20 window=30 minCorr=0.6 cooldown=2
      * BREAKOUT: lookback=20 cooldown=5
      * VOLUME_TREND: fast/slow/volPeriod/volMult/macdConfirm/cooldown/chaseCooldown/allowChase
+     * ER_TREND: fast/slow/erLen/minER/volMult/cooldown/rsiBuyMax/rsiSellMin（高胜率少开仓）
      */
     val algoParams: Map<String, Double> = emptyMap(),
     /** 给人看/给 LLM 的算法意图说明（可中文） */
